@@ -10,13 +10,14 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Objects;
 
 public class Main extends JavaPlugin implements Listener {
     private static short[] findingTable;
+    private static final int TABLE_SIZE=2109;
+
     static class PosCompressor{
         private static final int BITS = 5;
         private static final int MASK = (1 << BITS) - 1; // 0x1F
@@ -44,26 +45,25 @@ public class Main extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
-        // 注册监听器
-        getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info("ExpRule has been enabled.");
-
-        List<int[]> posList = new ArrayList<>();
+        int[][]posList=new int[TABLE_SIZE][];
+        int index=0;
         for (int dx = -8; dx <= 8; dx++) {
             for (int dy = -8; dy <= 8; dy++) {
                 for (int dz = -8; dz <= 8; dz++){
                     if (dx * dx + dy * dy + dz * dz <= 64) {
-                        posList.add(new int[]{dx, dy, dz});
+                        posList[index++]=new int[]{dx, dy, dz};
                     }
                 }
             }
         }
-        findingTable = new short[posList.size()];
-        System.out.println(posList.size());
-        int index = 0;
-        for (int[] ints : posList.stream().sorted(Comparator.comparingInt((pos) -> pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2])).toList()) {
-            findingTable[index++] = PosCompressor.compress(ints[0], ints[1], ints[2]);
+        index=0;
+        findingTable = new short[TABLE_SIZE];
+        Arrays.sort(posList,Comparator.comparingInt((int[]p)->p[0]*p[0]+p[1]*p[1]+p[2]*p[2]));
+        for (int[]ints:posList) {
+            findingTable[index++]=PosCompressor.compress(ints[0],ints[1],ints[2]);
         }
+        getServer().getPluginManager().registerEvents(this, this);
+        getLogger().info("ExpRule has been enabled.");
     }
 
     @EventHandler
@@ -72,7 +72,7 @@ public class Main extends JavaPlugin implements Listener {
 
         // 判断死亡不掉落
         Boolean keepInv = player.getWorld().getGameRuleValue(GameRule.KEEP_INVENTORY);
-        if (keepInv != null && keepInv) {
+        if (keepInv) {
             // 计算原版掉落经验（等级 * 7，最大上限 100）
             int droppedExp = Math.min(player.getLevel() * 7, 100);
 
@@ -112,7 +112,7 @@ public class Main extends JavaPlugin implements Listener {
         }
     }
 
-    public Block getNearestCatalyst(Block center) {
+    private Block getNearestCatalyst(Block center) {
         for (short i : findingTable) {
             int x = PosCompressor.getX(i);
             int y = PosCompressor.getY(i);
