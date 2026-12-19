@@ -12,36 +12,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.Objects;
 
 public class Main extends JavaPlugin implements Listener {
     private static short[] findingTable;
     private static final int TABLE_SIZE=2109;
-
-    static class PosCompressor{
-        private static final int BITS = 5;
-        private static final int MASK = (1 << BITS) - 1; // 0x1F
-        private static final int OFFSET = 8;
-
-        public static short compress(int x, int y, int z) {
-            int va = x + OFFSET;
-            int vb = y + OFFSET;
-            int vc = z + OFFSET;
-            return (short) ((va << (BITS * 2)) | (vb << BITS) | vc);
-        }
-
-        public static int getX(short pos) {
-            return ((pos >>> (BITS * 2)) & MASK) - OFFSET;
-        }
-
-        public static int getY(short pos) {
-            return ((pos >>> BITS) & MASK) - OFFSET;
-        }
-
-        public static int getZ(short pos) {
-            return (pos & MASK) - OFFSET;
-        }
-    }
 
     @Override
     public void onEnable() {
@@ -88,15 +62,15 @@ public class Main extends JavaPlugin implements Listener {
             Block deathBlock = player.getLocation().getBlock();
 
             // 寻找 8 格半径内的最近的幽匿催发体
-            Block catalyst = getNearestCatalyst(deathBlock);
+            SculkCatalyst catalyst=getNearestCatalyst(deathBlock);
 
-            if (Objects.nonNull(catalyst)) {
+            if(catalyst!=null){
                 // 附近有催发体：拦截所有掉落的经验球
                 event.setDroppedExp(0);
 
                 // 最近的那个催发体吸收经验并触发幽匿蔓延
                 try {
-                    ((SculkCatalyst)catalyst.getState()).bloom(deathBlock, droppedExp);
+                    catalyst.bloom(deathBlock,droppedExp);
                 } catch (Exception e) {
                     // 记录死亡玩家、死亡位置和催发体位置
                     String playerName = player.getName();
@@ -112,17 +86,13 @@ public class Main extends JavaPlugin implements Listener {
         }
     }
 
-    private Block getNearestCatalyst(Block center) {
+    private static SculkCatalyst getNearestCatalyst(Block center){
         for (short i : findingTable) {
-            int x = PosCompressor.getX(i);
-            int y = PosCompressor.getY(i);
-            int z = PosCompressor.getZ(i);
-            Block block = center.getRelative(x, y, z);
+            Block block=center.getRelative(PosCompressor.getX(i),PosCompressor.getY(i),PosCompressor.getZ(i));
             if (block.getType() == Material.SCULK_CATALYST) {
-                return block;
+                return(SculkCatalyst)block.getState();
             }
         }
         return null;
     }
 }
-
